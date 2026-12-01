@@ -106,3 +106,7 @@ Vierteljährlich orange, Halbjährlich lila, Jährlich rot). Deutsche Oberfläch
   5) Export/Backup, 6) Woche + Alle Karten, 7) Deployment.
 - Vor Schritt 4 die Planungslogik mit `npm test` grün haben.
 - Keine Abhängigkeit hinzufügen, die zur Laufzeit Netzwerkzugriffe macht.
+- Abhängigkeiten: exakte Versionen (`.npmrc`: `save-exact`), keine Version jünger als 7 Tage
+  (`npm install --before=<Datum>`), Installationsskripte aus (`ignore-scripts=true`). Ausnahmen nur
+  begründet und geprüft (z. B. Sicherheitsfix `cross-spawn@7.1.0` per `overrides`). Vor jeder neuen
+  Abhängigkeit Name, Herausgeber, Alter und Herkunftsnachweis prüfen und nachfragen.
