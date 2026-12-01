@@ -1,5 +1,6 @@
 import './style.css';
 import { renderSettings } from './settingsView';
+import { takeSharedFile } from './shareTarget';
 import { leaveToday, renderToday } from './todayView';
 import { el } from './ui';
 
@@ -37,13 +38,25 @@ function currentRoute(): Route {
 }
 
 async function show(): Promise<void> {
+  // Datei aus dem Teilen-Menü: abholen, dann in den Einstellungen verarbeiten
+  if (location.hash === '#/teilen') {
+    history.replaceState(null, '', '#/einstellungen');
+    const shared = await takeSharedFile();
+    markCurrent(ROUTES[1]);
+    await renderSettings(main, shared ?? undefined);
+    return;
+  }
   const route = currentRoute();
   if (route.hash !== '#/heute') leaveToday();
+  markCurrent(route);
+  await route.render(main);
+}
+
+function markCurrent(route: Route): void {
   navLinks.forEach((link, i) => {
     if (ROUTES[i] === route) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
   });
-  await route.render(main);
 }
 
 window.addEventListener('hashchange', () => void show());

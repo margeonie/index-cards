@@ -4,7 +4,8 @@
 import Dexie, { type Table } from 'dexie';
 import { mergeImport, type MergeResult, type ParsedImport } from './importTasks';
 import type { Card, LogEntry } from './model';
-import { DEFAULT_SETTINGS, type ISODate, type ScheduleSettings } from './schedule';
+import { createBackup, type Backup } from './backup';
+import { DEFAULT_SETTINGS, todayISO, type ISODate, type ScheduleSettings } from './schedule';
 
 interface MetaEntry {
   key: string;
@@ -74,4 +75,33 @@ export async function cardCounts(database: AppDB = db): Promise<{ active: number
   const all = await database.cards.toArray();
   const active = all.filter((c) => c.active).length;
   return { active, inactive: all.length - active };
+}
+
+// ---------------------------------------------------------------------------
+// Backup
+
+export async function setLastBackup(date: ISODate, database: AppDB = db): Promise<void> {
+  await database.meta.put({ key: 'lastBackup', value: date });
+}
+
+export async function exportBackup(now: Date, database: AppDB = db): Promise<Backup> {
+  return database.transaction('r', database.cards, database.log, database.meta, async () =>
+    createBackup(await database.cards.toArray(), await database.log.toArray(), await getSettings(database), now),
+  );
+}
+
+/**
+ * Ersetzt alle Karten, die Historie und die Einstellungen durch das Backup.
+ * Läuft in einer Transaktion: Schlägt etwas fehl, bleiben die alten Daten unverändert.
+ */
+export async function restoreBackup(backup: Backup, database: AppDB = db): Promise<void> {
+  await database.transaction('rw', database.cards, database.log, database.meta, async () => {
+    await database.cards.clear();
+    await database.log.clear();
+    await database.cards.bulkAdd(backup.cards);
+    await database.log.bulkAdd(backup.log);
+    await saveSettings(backup.settings, database);
+    // Die Daten sind so sicher wie das Backup, aus dem sie stammen.
+    await setLastBackup(todayISO(new Date(backup.exportedAt)), database);
+  });
 }

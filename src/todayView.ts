@@ -2,7 +2,9 @@
  * Bildschirm „Heute“: Kartenstapel, Wischgesten, Buttons, Rückgängig-Leiste.
  */
 import { completeCard, postponeCard, undoAction, type UndoToken } from './actions';
-import { db } from './db';
+import { backupAgeText, needsBackupReminder } from './backup';
+import { canShareFiles, exportBackupFile } from './backupUi';
+import { db, getLastBackup } from './db';
 import type { Card } from './model';
 import { todayISO } from './schedule';
 import { attachSwipe, flyOut } from './swipe';
@@ -197,10 +199,36 @@ export async function renderToday(root: HTMLElement): Promise<void> {
         : el('div', { className: 'empty' }, el('p', { className: 'empty-big' }, '✓'), el('p', {}, 'Alles erledigt für heute.'));
   }
 
-  root.replaceChildren(header, ...groups, ...(empty ? [empty] : []));
+  const reminder = await backupReminder(today, total, rerender);
+  root.replaceChildren(header, ...(reminder ? [reminder] : []), ...groups, ...(empty ? [empty] : []));
 }
 
 /** Beim Verlassen der Ansicht die Rückgängig-Leiste ausblenden. */
 export function leaveToday(): void {
   hideUndo();
+}
+
+/** Hinweis, wenn das letzte Backup älter als 14 Tage ist. „Später“ blendet ihn für heute aus. */
+async function backupReminder(today: string, cardCount: number, rerender: () => Promise<void>): Promise<HTMLElement | null> {
+  const lastBackup = await getLastBackup();
+  const snoozed = (await db.meta.get('backupReminderSnoozed'))?.value;
+  if (snoozed === today || !needsBackupReminder(lastBackup, today, cardCount)) return null;
+
+  const status = el('p', {}, `${backupAgeText(lastBackup, today)}. Sichere deine Karten, damit nichts verloren geht.`);
+  const save = el('button', { type: 'button', className: 'button' }, 'Jetzt sichern');
+  const later = el('button', { type: 'button', className: 'undo-button reminder-later' }, 'Später');
+
+  save.addEventListener('click', async () => {
+    try {
+      if (await exportBackupFile(canShareFiles() ? 'share' : 'download')) await rerender();
+    } catch (e) {
+      status.textContent = `Export fehlgeschlagen: ${(e as Error).message}`;
+    }
+  });
+  later.addEventListener('click', async () => {
+    await db.meta.put({ key: 'backupReminderSnoozed', value: today });
+    await rerender();
+  });
+
+  return el('aside', { className: 'reminder', role: 'note' }, status, el('div', { className: 'reminder-actions' }, later, save));
 }

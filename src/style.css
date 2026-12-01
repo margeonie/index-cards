@@ -182,3 +182,20 @@ select { min-height: 44px; font: inherit; border-radius: 8px; padding: 0 0.5rem;
 @media (prefers-reduced-motion: reduce) {
   .card, .card.flying, .swipe-bg { transition: none; }
 }
+
+.button.secondary { background: transparent; color: var(--accent); border: 2px solid var(--accent); width: 100%; }
+.button-stack { display: flex; flex-direction: column; gap: 0.5rem; }
+.counts { font-weight: 600; margin: 0 0 0.75rem; }
+
+/* Backup-Erinnerung auf „Heute“ */
+.reminder {
+  display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+  background: color-mix(in srgb, var(--later) 18%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--later) 50%, transparent);
+  border-radius: var(--radius); padding: 0.6rem 0.6rem 0.6rem 1rem; margin-bottom: 1rem;
+}
+.reminder p { flex: 1 1 100%; margin: 0; }
+.reminder-actions { display: flex; gap: 0.5rem; margin-left: auto; }
+.reminder .button { background: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .reminder .button { color: #0b1620; } }
+.reminder .reminder-later { color: var(--accent); }

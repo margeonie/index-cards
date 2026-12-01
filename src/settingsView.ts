@@ -2,8 +2,9 @@
  * Einstellungen: Aufgaben importieren, Planungs-Optionen.
  * Alle Texte aus Dateien werden per textContent gesetzt (kein innerHTML mit Fremddaten).
  */
-import { applyImport, cardCounts, getSettings, saveSettings, type ImportResult } from './db';
-import { parseTasksFile } from './importTasks';
+import { backupAgeText, isBackupJson } from './backup';
+import { canShareFiles, exportBackupFile, handleIncomingFile, type IncomingResult } from './backupUi';
+import { cardCounts, getLastBackup, getSettings, saveSettings, type ImportResult } from './db';
 import { todayISO, type ScheduleSettings } from './schedule';
 import { el, plural } from './ui';
 
@@ -65,32 +66,102 @@ async function renderStorageStatus(target: HTMLElement): Promise<void> {
     : 'Speicher ist nicht dauerhaft: Der Browser könnte die Daten bei Platzmangel löschen. Regelmäßig ein Backup machen.';
 }
 
-export async function renderSettings(root: HTMLElement): Promise<void> {
+function renderIncoming(outcome: IncomingResult, target: HTMLElement): void {
+  switch (outcome.kind) {
+    case 'tasks':
+      renderImportResult(outcome.result, target);
+      break;
+    case 'restored':
+      target.replaceChildren(
+        el(
+          'p',
+          { className: 'result-summary' },
+          `Backup wiederhergestellt: ${plural(outcome.cards, 'Karte', 'Karten')}, ${plural(outcome.log, 'Historien-Eintrag', 'Historien-Einträge')}.`,
+        ),
+      );
+      break;
+    case 'cancelled':
+      target.textContent = 'Wiederherstellung abgebrochen. Es wurde nichts geändert.';
+      break;
+    case 'error':
+      target.replaceChildren(el('p', { className: 'problems-title' }, outcome.message), el('p', { className: 'hint' }, 'Es wurde nichts geändert.'));
+      break;
+  }
+}
+
+/** Datei-Eingabe mit Button-Beschriftung (das Input selbst ist versteckt). */
+function filePicker(id: string, label: string, accept: string, primary: boolean, onFile: (file: File) => void) {
+  const input = el('input', { type: 'file', accept, className: 'visually-hidden', id });
+  input.addEventListener('change', () => {
+    const file = input.files?.[0];
+    input.value = ''; // dieselbe Datei erneut wählbar
+    if (file) onFile(file);
+  });
+  return [input, el('label', { className: `button ${primary ? 'primary' : 'secondary'}`, htmlFor: id }, label)];
+}
+
+export interface IncomingFile {
+  name: string;
+  text: string;
+}
+
+/**
+ * Bildschirm „Einstellungen“. `incoming` ist eine Datei aus dem Teilen-Menü, die direkt
+ * verarbeitet wird.
+ */
+export async function renderSettings(root: HTMLElement, incoming?: IncomingFile): Promise<void> {
   const counts = el('p', { className: 'counts' });
   const result = el('div', { className: 'import-result', role: 'status' });
+  const backupResult = el('div', { className: 'import-result', role: 'status' });
   const storage = el('p', { className: 'hint' });
+  const backupAge = el('p', { className: 'counts' });
 
-  const fileInput = el('input', {
-    type: 'file',
-    accept: '.csv,.json,text/csv,application/json,text/plain',
-    className: 'visually-hidden',
-    id: 'import-file',
-  });
-  const importButton = el('label', { className: 'button primary', htmlFor: 'import-file' }, 'Aufgaben importieren (CSV/JSON)');
-
-  fileInput.addEventListener('change', async () => {
-    const file = fileInput.files?.[0];
-    fileInput.value = ''; // dieselbe Datei erneut wählbar
-    if (!file) return;
-    result.textContent = 'Importiere …';
-    try {
-      const parsed = parseTasksFile(file.name, await file.text());
-      renderImportResult(await applyImport(parsed, todayISO()), result);
-    } catch (e) {
-      result.textContent = `Import fehlgeschlagen: ${(e as Error).message}`;
-    }
+  const refresh = async () => {
     await renderCounts(counts);
-  });
+    backupAge.textContent = backupAgeText(await getLastBackup(), todayISO());
+  };
+
+  const handleFile = async (name: string, text: string, target: HTMLElement) => {
+    target.textContent = 'Lese Datei …';
+    try {
+      renderIncoming(await handleIncomingFile(name, text), target);
+    } catch (e) {
+      renderIncoming({ kind: 'error', message: `Das hat nicht geklappt: ${(e as Error).message}` }, target);
+    }
+    await refresh();
+  };
+
+  const [importInput, importButton] = filePicker(
+    'import-file',
+    'Aufgaben importieren (CSV/JSON)',
+    '.csv,.json,text/csv,application/json,text/plain',
+    true,
+    async (file) => handleFile(file.name, await file.text(), result),
+  );
+  const [restoreInput, restoreButton] = filePicker(
+    'restore-file',
+    'Backup wiederherstellen',
+    '.json,application/json',
+    false,
+    async (file) => handleFile(file.name, await file.text(), backupResult),
+  );
+
+  const exportWith = async (mode: 'share' | 'download') => {
+    try {
+      if (await exportBackupFile(mode)) {
+        backupResult.textContent = mode === 'share' ? 'Backup weitergegeben.' : 'Backup heruntergeladen.';
+      }
+    } catch (e) {
+      backupResult.textContent = `Export fehlgeschlagen: ${(e as Error).message}`;
+    }
+    await refresh();
+  };
+  const exportButtons = canShareFiles()
+    ? [
+        el('button', { type: 'button', className: 'button primary', onclick: () => exportWith('share') }, 'Backup exportieren (Teilen)'),
+        el('button', { type: 'button', className: 'button secondary', onclick: () => exportWith('download') }, 'Als Datei herunterladen'),
+      ]
+    : [el('button', { type: 'button', className: 'button primary', onclick: () => exportWith('download') }, 'Backup exportieren')];
 
   // Planungs-Optionen
   const settings = await getSettings();
@@ -120,17 +191,30 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
     el('h1', {}, 'Einstellungen'),
     el(
       'section',
-      {},
+      { id: 'aufgaben' },
       el('h2', {}, 'Aufgaben'),
       counts,
+      importInput,
       importButton,
-      fileInput,
       el(
         'p',
         { className: 'hint' },
         'Die Datei wird nur auf diesem Gerät gelesen. Erneutes Importieren aktualisiert Häufigkeit, Wann, Minuten, Bereich und Notizen. Fälligkeiten, Historie und der Aktiv-Schalter aus der App bleiben erhalten; „Verwenden?“ gilt nur für neue Karten. Neue Karten, die alle heute fällig wären, werden auf die nächsten 7 Tage verteilt.',
       ),
       result,
+    ),
+    el(
+      'section',
+      { id: 'backup' },
+      el('h2', {}, 'Backup'),
+      backupAge,
+      el('div', { className: 'button-stack' }, ...exportButtons, restoreInput, restoreButton),
+      el(
+        'p',
+        { className: 'hint' },
+        'Das Backup enthält alle Karten, die Historie und die Einstellungen. Speichere es z. B. in deinen Dateien oder schicke es dir selbst. Beim Wiederherstellen werden die Daten auf diesem Gerät ersetzt.',
+      ),
+      backupResult,
     ),
     el(
       'section',
@@ -143,5 +227,11 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
     el('section', {}, el('h2', {}, 'Speicher'), storage),
   );
 
-  await Promise.all([renderCounts(counts), renderStorageStatus(storage)]);
+  await Promise.all([refresh(), renderStorageStatus(storage)]);
+
+  if (incoming) {
+    const target = isBackupJson(incoming.text) ? backupResult : result;
+    target.scrollIntoView({ block: 'center' });
+    await handleFile(incoming.name, incoming.text, target);
+  }
 }

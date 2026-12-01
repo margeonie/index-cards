@@ -5,6 +5,10 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: 'autoUpdate',
+      // Eigener Service Worker (src/sw.ts) für das Teilen-Menü (Web Share Target)
+      strategies: 'injectManifest',
+      srcDir: 'src',
+      filename: 'sw.ts',
       // Registrierung als eigene Datei statt Inline-Script (CSP ohne 'unsafe-inline' für Scripts)
       injectRegister: 'script',
       includeAssets: ['icon.svg'],
@@ -19,10 +23,23 @@ export default defineConfig({
         background_color: '#f7f4ec',
         theme_color: '#2b5d8a',
         icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' }],
+        // Aufgabenlisten und Backups über das Teilen-Menü öffnen (Android, installierte App)
+        share_target: {
+          action: './share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: {
+            files: [
+              {
+                name: 'file',
+                accept: ['text/csv', 'text/comma-separated-values', 'application/json', 'text/plain', '.csv', '.json'],
+              },
+            ],
+          },
+        },
       },
-      workbox: {
+      injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
-        navigateFallback: 'index.html',
       },
     }),
   ],
