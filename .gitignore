@@ -2,6 +2,9 @@
 /data/
 Haushaltsaufgabenkarten.pdf
 
+# Lokale Notizen – nicht veröffentlichen
+/docs/
+
 node_modules/
 dist/
 dev-dist/

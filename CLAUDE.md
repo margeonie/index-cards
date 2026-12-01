@@ -110,3 +110,4 @@ Vierteljährlich orange, Halbjährlich lila, Jährlich rot). Deutsche Oberfläch
   (`npm install --before=<Datum>`), Installationsskripte aus (`ignore-scripts=true`). Ausnahmen nur
   begründet und geprüft (z. B. Sicherheitsfix `cross-spawn@7.1.0` per `overrides`). Vor jeder neuen
   Abhängigkeit Name, Herausgeber, Alter und Herkunftsnachweis prüfen und nachfragen.
+- Lokale Notizen liegen in `docs/` (steht in `.gitignore`, wird nicht veröffentlicht).
