@@ -43,6 +43,11 @@ Spalten: `Aufgabe, Häufigkeit, Wann, Minuten, Bereich, Verwenden?, Notizen`
 - Unbekannte Werte nicht stillschweigend übergehen: Beim Import eine Liste der Problemzeilen zeigen.
 - Import ist **idempotent**: Abgleich über den Aufgabennamen. Ein erneuter Import aktualisiert die
   Stammdaten, behält aber `nextDue` und Historie bei.
+- `Verwenden?` gilt nur für neue Karten. Danach hat der Aktiv-Schalter in der App Vorrang; ein erneuter
+  Import ändert ihn nicht.
+- Neue aktive Karten, die alle heute fällig wären, werden auf die nächsten 7 Tage verteilt (nach Minuten
+  ausgeglichen, höchstens bis zum Tag vor dem nächsten regulären Fach). Dabei ändert sich nur `nextDue`,
+  der `anchor` bleibt beim regulären Fach (`src/spread.ts`).
 
 ## Datenmodell
 ```ts

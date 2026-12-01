@@ -143,9 +143,12 @@ describe('normalizeTitle', () => {
 describe('mergeImport', () => {
   const rows = (): TaskRow[] => parseTasksCsv(sample).rows;
 
-  it('neue Karten bekommen ihr erstes Fach, anchor = nextDue', () => {
+  it('neue Karten bekommen ihr erstes Fach; was heute fällig wäre, wird ggf. verteilt', () => {
     const { put, added } = mergeImport([], rows(), TODAY, SETTINGS, ids());
     expect(added).toBe(5);
+    // Täglich bleibt heute. Alle 2–3 Tage bleibt auch heute: Die Spülmaschine ist jeden Tag dran,
+    // heute und morgen sind also gleich belegt, und bei Gleichstand gewinnt der frühere Tag.
+    expect(put.find((c) => c.title === 'Spülmaschine ausräumen')).toMatchObject({ nextDue: TODAY, anchor: TODAY });
     expect(put.find((c) => c.title === 'Pflanzen gießen')).toMatchObject({ nextDue: TODAY, anchor: TODAY, postponedCount: 0 });
     // Alle 2 Wochen Sa → Sa 05.12.; Monatlich Woche 2 → 08.12.; Halbjährlich Apr/Okt → 01.04.2027
     expect(put.find((c) => c.title === 'Bettwäsche wechseln')?.nextDue).toBe('2026-12-05');
@@ -179,11 +182,20 @@ describe('mergeImport', () => {
     expect(mergeImport(existing, [spaced], TODAY, SETTINGS, ids())).toMatchObject({ added: 0, updated: 1 });
   });
 
-  it('Verwenden? kann beim erneuten Import umgeschaltet werden', () => {
+  it('Verwenden? gilt nur für neue Karten: der Schalter in der App hat Vorrang', () => {
     const existing = mergeImport([], rows(), TODAY, SETTINGS, ids()).put;
-    const activated = rows().map((r) => (r.title === 'Fenster putzen' ? { ...r, active: true } : r));
-    const result = mergeImport(existing, activated, TODAY, SETTINGS, ids());
-    expect(result.put).toMatchObject([{ title: 'Fenster putzen', active: true, nextDue: '2027-04-01' }]);
+    // In der App umgeschaltet: Fenster putzen aktiv, Pflanzen gießen inaktiv
+    const toggled = existing.map((c) =>
+      c.title === 'Fenster putzen' ? { ...c, active: true } : c.title === 'Pflanzen gießen' ? { ...c, active: false } : c,
+    );
+    const result = mergeImport(toggled, rows(), TODAY, SETTINGS, ids());
+    expect(result).toMatchObject({ put: [], unchanged: 5 });
+
+    // Auch wenn sich andere Stammdaten ändern, bleibt der Schalter aus der App
+    const changed = rows().map((r) => (r.title === 'Fenster putzen' ? { ...r, minutes: 90 } : r));
+    expect(mergeImport(toggled, changed, TODAY, SETTINGS, ids()).put).toMatchObject([
+      { title: 'Fenster putzen', minutes: 90, active: true },
+    ]);
   });
 
   it('Karten, die in der Datei fehlen, werden gezählt, aber nicht gelöscht', () => {

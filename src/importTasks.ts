@@ -6,6 +6,7 @@
  */
 import Papa from 'papaparse';
 import type { Card } from './model';
+import { spreadNewCards } from './spread';
 import {
   initialDue,
   parseFrequency,
@@ -211,8 +212,10 @@ export interface MergeResult {
 
 /**
  * Gleicht importierte Zeilen mit vorhandenen Karten ab (über den Titel).
- * Neue Karten bekommen ihr erstes Fach; bestehende behalten nextDue, anchor,
- * postponedCount, lastDone und ihre Historie. Nur die Stammdaten werden überschrieben.
+ * Neue Karten bekommen ihr erstes Fach und werden, falls sie alle heute fällig wären,
+ * auf die nächsten Tage verteilt (siehe spread.ts). Bestehende Karten behalten nextDue,
+ * anchor, postponedCount, lastDone, Historie und ihren Aktiv-Schalter aus der App.
+ * Nur die übrigen Stammdaten werden überschrieben.
  */
 export function mergeImport(
   existing: readonly Card[],
@@ -224,8 +227,10 @@ export function mergeImport(
   const byTitle = new Map(existing.map((c) => [normalizeTitle(c.title), c]));
   const result: MergeResult = { put: [], added: 0, updated: 0, unchanged: 0, notInFile: 0 };
   const matched = new Set<string>();
+  const added: Card[] = [];
 
   for (const row of rows) {
+    // „Verwenden?“ gilt nur für neue Karten; danach hat der Schalter in der App Vorrang.
     const master = {
       title: row.title,
       frequency: row.frequency,
@@ -233,14 +238,12 @@ export function mergeImport(
       minutes: row.minutes,
       area: row.area,
       notes: row.notes,
-      active: row.active,
     };
     const current = byTitle.get(normalizeTitle(row.title));
 
     if (!current) {
       const due = initialDue(row, today, settings);
-      result.put.push({ id: newId(), ...master, nextDue: due, anchor: due, postponedCount: 0 });
-      result.added++;
+      added.push({ id: newId(), ...master, active: row.active, nextDue: due, anchor: due, postponedCount: 0 });
       continue;
     }
 
@@ -254,6 +257,8 @@ export function mergeImport(
     }
   }
 
+  result.put.push(...spreadNewCards(added, existing, today, settings));
+  result.added = added.length;
   result.notInFile = existing.filter((c) => !matched.has(c.id)).length;
   return result;
 }

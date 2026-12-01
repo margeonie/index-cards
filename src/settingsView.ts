@@ -122,8 +122,8 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
   const monthlySelect = el(
     'select',
     { id: 'monthly' },
-    el('option', { value: 'fixedDays', textContent: 'Tag 1 / 8 / 15 / 22' }),
-    el('option', { value: 'nthMonday', textContent: 'N-ter Montag im Monat' }),
+    el('option', { value: 'fixedDays', textContent: 'festes Datum: am 1., 8., 15. bzw. 22.' }),
+    el('option', { value: 'nthMonday', textContent: 'Montag: am 1., 2., 3. bzw. 4. Montag' }),
   );
   monthlySelect.value = settings.monthlyMode;
   monthlySelect.addEventListener('change', () =>
@@ -142,7 +142,7 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
       el(
         'p',
         { className: 'hint' },
-        'Die Datei wird nur auf diesem Gerät gelesen. Erneutes Importieren aktualisiert Titel, Häufigkeit, Minuten usw. – Fälligkeiten und Historie bleiben erhalten.',
+        'Die Datei wird nur auf diesem Gerät gelesen. Erneutes Importieren aktualisiert Häufigkeit, Wann, Minuten, Bereich und Notizen. Fälligkeiten, Historie und der Aktiv-Schalter aus der App bleiben erhalten; „Verwenden?“ gilt nur für neue Karten. Neue Karten, die alle heute fällig wären, werden auf die nächsten 7 Tage verteilt.',
       ),
       result,
     ),
@@ -151,7 +151,7 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
       {},
       el('h2', {}, 'Planung'),
       el('label', { className: 'field', htmlFor: 'interval' }, '„Alle 2–3 Tage“ bedeutet', intervalSelect),
-      el('label', { className: 'field', htmlFor: 'monthly' }, '„Monatlich, Woche N“ fällt auf', monthlySelect),
+      el('label', { className: 'field', htmlFor: 'monthly' }, 'Monatliche Karten (Woche 1–4) sind fällig', monthlySelect),
       el('p', { className: 'hint' }, 'Änderungen gelten ab dem nächsten Erledigen einer Karte.'),
     ),
     el('section', {}, el('h2', {}, 'Speicher'), storage),
