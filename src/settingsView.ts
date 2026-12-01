@@ -5,6 +5,7 @@
 import { backupAgeText, isBackupJson } from './backup';
 import { canShareFiles, exportBackupFile, handleIncomingFile, type IncomingResult } from './backupUi';
 import { cardCounts, getLastBackup, getSettings, saveSettings, type ImportResult } from './db';
+import { IOS_INSTALL_TEXT, isIOS, needsIOSInstall } from './platform';
 import { todayISO, type ScheduleSettings } from './schedule';
 import { el, plural } from './ui';
 
@@ -224,7 +225,14 @@ export async function renderSettings(root: HTMLElement, incoming?: IncomingFile)
       el('label', { className: 'field', htmlFor: 'monthly' }, 'Monatliche Karten (Woche 1–4) sind fällig', monthlySelect),
       el('p', { className: 'hint' }, 'Änderungen gelten ab dem nächsten Erledigen einer Karte.'),
     ),
-    el('section', {}, el('h2', {}, 'Speicher'), storage),
+    el(
+      'section',
+      {},
+      el('h2', {}, 'Speicher'),
+      storage,
+      needsIOSInstall() && el('p', { className: 'problems-title' }, IOS_INSTALL_TEXT),
+      isIOS() && el('p', { className: 'hint' }, 'Hinweis: Auf dem iPhone erscheint die App nicht im Teilen-Menü anderer Apps. Dateien bitte über die Buttons oben importieren – sie lassen sich direkt aus „Dateien“, iCloud Drive oder Mail-Anhängen auswählen.'),
+    ),
   );
 
   await Promise.all([refresh(), renderStorageStatus(storage)]);

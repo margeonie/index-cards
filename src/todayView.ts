@@ -5,6 +5,7 @@ import { completeCard, postponeCard } from './actions';
 import { backupAgeText, needsBackupReminder } from './backup';
 import { canShareFiles, exportBackupFile } from './backupUi';
 import { db, getLastBackup } from './db';
+import { IOS_INSTALL_TEXT, needsIOSInstall } from './platform';
 import type { Card } from './model';
 import { todayISO } from './schedule';
 import { attachSwipe, flyOut } from './swipe';
@@ -158,7 +159,8 @@ export async function renderToday(root: HTMLElement): Promise<void> {
   }
 
   const reminder = await backupReminder(today, total, rerender);
-  root.replaceChildren(header, ...(reminder ? [reminder] : []), ...groups, ...(empty ? [empty] : []));
+  const install = await iosInstallHint(rerender);
+  root.replaceChildren(header, ...(install ? [install] : []), ...(reminder ? [reminder] : []), ...groups, ...(empty ? [empty] : []));
 }
 
 
@@ -185,4 +187,20 @@ async function backupReminder(today: string, cardCount: number, rerender: () => 
   });
 
   return el('aside', { className: 'reminder', role: 'note' }, status, el('div', { className: 'reminder-actions' }, later, save));
+}
+
+/** iPhone/iPad in Safari: Hinweis „Zum Home-Bildschirm“ (bis „Verstanden“). */
+async function iosInstallHint(rerender: () => Promise<void>): Promise<HTMLElement | null> {
+  if (!needsIOSInstall() || (await db.meta.get('iosInstallHintDismissed'))?.value) return null;
+  const ok = el('button', { type: 'button', className: 'undo-button reminder-later' }, 'Verstanden');
+  ok.addEventListener('click', async () => {
+    await db.meta.put({ key: 'iosInstallHintDismissed', value: true });
+    await rerender();
+  });
+  return el(
+    'aside',
+    { className: 'reminder', role: 'note' },
+    el('p', {}, el('strong', {}, 'Als App installieren. '), IOS_INSTALL_TEXT),
+    el('div', { className: 'reminder-actions' }, ok),
+  );
 }

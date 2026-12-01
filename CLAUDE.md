@@ -100,6 +100,14 @@ Mobile-first, für eine Hand bedienbar, große Touch-Ziele (≥ 44 px), Dark Mod
 Farbe nach Häufigkeit (Täglich blau, Wöchentlich grün, Alle 2 Wochen petrol, Monatlich gelb,
 Vierteljährlich orange, Halbjährlich lila, Jährlich rot). Deutsche Oberfläche.
 
+
+## Zielgerät und Deployment
+- Zielgerät: **iPhone 15** (iOS Safari), installiert über „Zum Home-Bildschirm“. Nur so bleiben die
+  Daten dauerhaft (Safari kann Website-Daten nach 7 Tagen ohne Besuch löschen); die App weist darauf hin.
+- iOS: kein Web Share Target (Import nur über Dateiauswahl), `apple-touch-icon.png`, Safe Areas beachten.
+- Deployment: GitHub Pages über `.github/workflows/deploy.yml` bei Push auf `main`. `base: './'`
+  (relative Pfade). Actions an Commit-Hashes gebunden, Node-Version aus `.nvmrc`.
+
 ## Arbeitsweise für Claude Code
 - In kleinen Schritten mit Commits nach jedem Meilenstein:
   1) Gerüst + PWA, 2) `schedule.ts` + Tests, 3) Import + Dexie, 4) Heute-Ansicht + Gesten,
