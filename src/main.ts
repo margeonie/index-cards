@@ -1,7 +1,10 @@
 import './style.css';
 import { renderSettings } from './settingsView';
 import { takeSharedFile } from './shareTarget';
-import { leaveToday, renderToday } from './todayView';
+import { renderCards } from './cardsView';
+import { renderToday } from './todayView';
+import { renderWeek } from './weekView';
+import { hideUndo } from './undoBar';
 import { el } from './ui';
 
 async function requestPersistentStorage(): Promise<void> {
@@ -23,6 +26,8 @@ interface Route {
 
 const ROUTES: Route[] = [
   { hash: '#/heute', label: 'Heute', icon: '▤', render: renderToday },
+  { hash: '#/woche', label: 'Woche', icon: '▦', render: renderWeek },
+  { hash: '#/karten', label: 'Karten', icon: '☰', render: renderCards },
   { hash: '#/einstellungen', label: 'Einstellungen', icon: '⚙', render: renderSettings },
 ];
 
@@ -42,12 +47,12 @@ async function show(): Promise<void> {
   if (location.hash === '#/teilen') {
     history.replaceState(null, '', '#/einstellungen');
     const shared = await takeSharedFile();
-    markCurrent(ROUTES[1]);
+    markCurrent(ROUTES.find((r) => r.hash === '#/einstellungen')!);
     await renderSettings(main, shared ?? undefined);
     return;
   }
   const route = currentRoute();
-  if (route.hash !== '#/heute') leaveToday();
+  hideUndo(); // Rückgängig gilt nur in der Ansicht, in der die Aktion passiert ist
   markCurrent(route);
   await route.render(main);
 }

@@ -1,7 +1,7 @@
 /**
  * Bildschirm „Heute“: Kartenstapel, Wischgesten, Buttons, Rückgängig-Leiste.
  */
-import { completeCard, postponeCard, undoAction, type UndoToken } from './actions';
+import { completeCard, postponeCard } from './actions';
 import { backupAgeText, needsBackupReminder } from './backup';
 import { canShareFiles, exportBackupFile } from './backupUi';
 import { db, getLastBackup } from './db';
@@ -10,49 +10,7 @@ import { todayISO } from './schedule';
 import { attachSwipe, flyOut } from './swipe';
 import { buildToday, overdueText, SLOTS, summaryText, type TodayItem } from './today';
 import { el, formatLong, formatShort, frequencyClass, plural } from './ui';
-
-const UNDO_MS = 5000;
-
-let undoState: { token: UndoToken; timer: number } | null = null;
-let undoBar: HTMLElement | null = null;
-
-function undoMessage(token: UndoToken): string {
-  const title = `„${token.before.title}“`;
-  switch (token.kind) {
-    case 'done':
-      return `${title} erledigt · wieder am ${formatShort(token.after.nextDue)}`;
-    case 'morning':
-      return `${title}: morgens erledigt, abends noch einmal`;
-    case 'postponed':
-      return `${title} auf morgen verschoben`;
-  }
-}
-
-function hideUndo(): void {
-  if (undoState) clearTimeout(undoState.timer);
-  undoState = null;
-  if (undoBar) undoBar.hidden = true;
-}
-
-function showUndo(token: UndoToken, rerender: () => Promise<void>): void {
-  if (!undoBar) {
-    undoBar = el('div', { className: 'undo-bar', role: 'status', hidden: true });
-    document.body.append(undoBar);
-  }
-  hideUndo();
-  const button = el('button', { className: 'undo-button', type: 'button' }, 'Rückgängig');
-  button.addEventListener('click', async () => {
-    const current = undoState?.token;
-    hideUndo();
-    if (current) {
-      await undoAction(current);
-      await rerender();
-    }
-  });
-  undoBar.replaceChildren(el('span', { className: 'undo-text' }, undoMessage(token)), button);
-  undoBar.hidden = false;
-  undoState = { token, timer: window.setTimeout(hideUndo, UNDO_MS) };
-}
+import { showUndo } from './undoBar';
 
 function detailsBlock(card: Card): HTMLElement {
   const rows: [string, string][] = [
@@ -203,10 +161,6 @@ export async function renderToday(root: HTMLElement): Promise<void> {
   root.replaceChildren(header, ...(reminder ? [reminder] : []), ...groups, ...(empty ? [empty] : []));
 }
 
-/** Beim Verlassen der Ansicht die Rückgängig-Leiste ausblenden. */
-export function leaveToday(): void {
-  hideUndo();
-}
 
 /** Hinweis, wenn das letzte Backup älter als 14 Tage ist. „Später“ blendet ihn für heute aus. */
 async function backupReminder(today: string, cardCount: number, rerender: () => Promise<void>): Promise<HTMLElement | null> {

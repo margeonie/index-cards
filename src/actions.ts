@@ -4,9 +4,9 @@
  */
 import { db, getSettings, newId, type AppDB } from './db';
 import type { Card } from './model';
-import { markDone, postpone, type ISODate } from './schedule';
+import { initialDue, markDone, postpone, type ISODate } from './schedule';
 
-export type ActionKind = 'done' | 'morning' | 'postponed';
+export type ActionKind = 'done' | 'morning' | 'postponed' | 'moved' | 'activated' | 'deactivated';
 
 export interface UndoToken {
   kind: ActionKind;
@@ -67,5 +67,36 @@ export async function undoAction(token: UndoToken, database: AppDB = db): Promis
   await database.transaction('rw', database.cards, database.log, async () => {
     await database.cards.put(token.before);
     if (token.logId) await database.log.delete(token.logId);
+  });
+}
+
+/**
+ * Karte einmalig auf einen anderen Tag legen (Wochenansicht, Alle Karten).
+ * Nur `nextDue` ändert sich; der Anker bleibt, damit der Rhythmus erhalten bleibt.
+ */
+export async function moveCard(id: string, date: ISODate, today: ISODate, database: AppDB = db): Promise<UndoToken> {
+  if (date < today) throw new Error('Karten können nicht in die Vergangenheit gelegt werden');
+  return database.transaction('rw', database.cards, async () => {
+    const before = await load(database, id);
+    const after: Card = { ...before, nextDue: date };
+    await database.cards.put(after);
+    return { kind: 'moved', before, after };
+  });
+}
+
+/**
+ * Karte aktiv oder inaktiv schalten. Wird eine Karte aktiviert, deren Fach in der
+ * Vergangenheit liegt, bekommt sie ein neues erstes Fach ab heute (statt „überfällig seit 200 Tagen“).
+ */
+export async function setCardActive(id: string, active: boolean, today: ISODate, database: AppDB = db): Promise<UndoToken> {
+  return database.transaction('rw', database.cards, database.meta, async () => {
+    const before = await load(database, id);
+    let after: Card = { ...before, active };
+    if (active && before.nextDue < today) {
+      const due = initialDue(before, today, await getSettings(database));
+      after = { ...after, nextDue: due, anchor: due };
+    }
+    await database.cards.put(after);
+    return { kind: active ? 'activated' : 'deactivated', before, after };
   });
 }

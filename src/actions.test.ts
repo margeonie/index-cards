@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, describe, expect, it } from 'vitest';
-import { completeCard, postponeCard, undoAction } from './actions';
+import { completeCard, moveCard, postponeCard, setCardActive, undoAction } from './actions';
 import { AppDB } from './db';
 import type { Card } from './model';
 import type { Frequency } from './schedule';
@@ -90,5 +90,46 @@ describe('undoAction', () => {
     const original = await setup('Täglich', 'Morgens & abends');
     await undoAction(await completeCard('k1', TODAY, database), database);
     expect(await database.cards.get('k1')).toEqual(original);
+  });
+});
+
+describe('moveCard', () => {
+  it('ändert nur nextDue, Anker bleibt; Rückgängig stellt her', async () => {
+    const original = await setup('Alle 2 Wochen', 'Fr', '2026-12-04');
+    const token = await moveCard('k1', '2026-12-06', TODAY, database);
+    expect(await database.cards.get('k1')).toMatchObject({ nextDue: '2026-12-06', anchor: '2026-12-04', postponedCount: 0 });
+    // Erledigt am neuen Tag → zurück ins 14-Tage-Raster vom Anker
+    expect((await completeCard('k1', '2026-12-06', database)).after.nextDue).toBe('2026-12-18');
+    await database.cards.put(token.after);
+    await undoAction(token, database);
+    expect(await database.cards.get('k1')).toEqual(original);
+  });
+
+  it('nicht in die Vergangenheit', async () => {
+    await setup('Täglich', 'Morgens');
+    await expect(moveCard('k1', '2026-11-30', TODAY, database)).rejects.toThrow(/Vergangenheit/);
+  });
+});
+
+describe('setCardActive', () => {
+  it('deaktivieren ändert sonst nichts', async () => {
+    await setup('Wöchentlich', 'Fr', '2026-12-04');
+    await setCardActive('k1', false, TODAY, database);
+    expect(await database.cards.get('k1')).toMatchObject({ active: false, nextDue: '2026-12-04' });
+  });
+
+  it('aktivieren mit Fach in der Vergangenheit → neues erstes Fach ab heute', async () => {
+    await setup('Wöchentlich', 'Fr', '2026-06-05');
+    await database.cards.update('k1', { active: false });
+    const token = await setCardActive('k1', true, TODAY, database);
+    expect(token.kind).toBe('activated');
+    expect(await database.cards.get('k1')).toMatchObject({ active: true, nextDue: '2026-12-04', anchor: '2026-12-04' });
+  });
+
+  it('aktivieren mit Fach in der Zukunft → Fach bleibt', async () => {
+    await setup('Halbjährlich', 'Apr / Okt', '2027-04-01');
+    await database.cards.update('k1', { active: false });
+    await setCardActive('k1', true, TODAY, database);
+    expect((await database.cards.get('k1'))?.nextDue).toBe('2027-04-01');
   });
 });
