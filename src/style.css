@@ -19,3 +19,30 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100dvh; }
 #app { max-width: 36rem; margin: 0 auto; padding: 1rem; }
+
+h1 { font-size: 1.5rem; margin: 0.5rem 0 1rem; }
+h2 { font-size: 1.1rem; margin: 0 0 0.5rem; }
+h3 { font-size: 1rem; }
+section { background: var(--card); border-radius: 12px; padding: 1rem; margin-bottom: 1rem; }
+
+.button {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 0 1rem; border-radius: 10px; border: 0;
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.button.primary { background: #2b5d8a; color: #fff; width: 100%; }
+.button:focus-visible, select:focus-visible { outline: 3px solid #f0ad4e; outline-offset: 2px; }
+.visually-hidden:not(:focus) {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+#import-file:focus-visible + * { outline: 3px solid #f0ad4e; }
+
+.field { display: flex; flex-direction: column; gap: 0.25rem; margin-bottom: 0.75rem; }
+select { min-height: 44px; font: inherit; border-radius: 8px; padding: 0 0.5rem; }
+
+.hint { font-size: 0.9rem; opacity: 0.75; }
+.result-summary { font-weight: 600; }
+.problems { padding-left: 1.25rem; }
+.problems li { margin-bottom: 0.5rem; }
+.problems-title { color: #c0392b; }
+@media (prefers-color-scheme: dark) { .problems-title { color: #ff7b6b; } }

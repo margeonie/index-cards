@@ -1,4 +1,5 @@
 import './style.css';
+import { renderSettings } from './settingsView';
 
 async function requestPersistentStorage(): Promise<void> {
   if (navigator.storage?.persist) {
@@ -10,10 +11,7 @@ async function requestPersistentStorage(): Promise<void> {
   }
 }
 
-void requestPersistentStorage();
-
 const app = document.querySelector<HTMLDivElement>('#app')!;
-app.innerHTML = `
-  <h1>Karteikarten</h1>
-  <p>Gerüst steht. Die Heute-Ansicht folgt in Meilenstein 4.</p>
-`;
+
+// Bis zur Heute-Ansicht (Meilenstein 4) ist Einstellungen/Import der Startbildschirm.
+void requestPersistentStorage().then(() => renderSettings(app));

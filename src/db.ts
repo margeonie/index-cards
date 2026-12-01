@@ -1,0 +1,77 @@
+/**
+ * Lokale Datenbank (IndexedDB über Dexie). Alle Daten bleiben auf dem Gerät.
+ */
+import Dexie, { type Table } from 'dexie';
+import { mergeImport, type MergeResult, type ParsedImport } from './importTasks';
+import type { Card, LogEntry } from './model';
+import { DEFAULT_SETTINGS, type ISODate, type ScheduleSettings } from './schedule';
+
+interface MetaEntry {
+  key: string;
+  value: unknown;
+}
+
+export class AppDB extends Dexie {
+  cards!: Table<Card, string>;
+  log!: Table<LogEntry, string>;
+  meta!: Table<MetaEntry, string>;
+
+  constructor(name = 'index-cards') {
+    super(name);
+    this.version(1).stores({
+      cards: 'id, title, nextDue, active, area, frequency',
+      log: 'id, cardId, date',
+      meta: 'key',
+    });
+  }
+}
+
+export const db = new AppDB();
+
+export function newId(): string {
+  return crypto.randomUUID();
+}
+
+// ---------------------------------------------------------------------------
+// Einstellungen und Metadaten
+
+export async function getSettings(database: AppDB = db): Promise<ScheduleSettings> {
+  const entry = await database.meta.get('settings');
+  return { ...DEFAULT_SETTINGS, ...(entry?.value as Partial<ScheduleSettings> | undefined) };
+}
+
+export async function saveSettings(settings: ScheduleSettings, database: AppDB = db): Promise<void> {
+  await database.meta.put({ key: 'settings', value: settings });
+}
+
+export async function getLastBackup(database: AppDB = db): Promise<ISODate | null> {
+  const entry = await database.meta.get('lastBackup');
+  return (entry?.value as ISODate | undefined) ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Import
+
+export interface ImportResult extends Omit<MergeResult, 'put'> {
+  problems: ParsedImport['problems'];
+}
+
+/**
+ * Übernimmt geprüfte Zeilen in die Datenbank (idempotent, Abgleich über den Titel).
+ * Läuft in einer Transaktion: entweder alles oder nichts.
+ */
+export async function applyImport(parsed: ParsedImport, today: ISODate, database: AppDB = db): Promise<ImportResult> {
+  return database.transaction('rw', database.cards, database.meta, async () => {
+    const settings = await getSettings(database);
+    const existing = await database.cards.toArray();
+    const { put, ...counts } = mergeImport(existing, parsed.rows, today, settings, newId);
+    await database.cards.bulkPut(put);
+    return { ...counts, problems: parsed.problems };
+  });
+}
+
+export async function cardCounts(database: AppDB = db): Promise<{ active: number; inactive: number }> {
+  const all = await database.cards.toArray();
+  const active = all.filter((c) => c.active).length;
+  return { active, inactive: all.length - active };
+}
