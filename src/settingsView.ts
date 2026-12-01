@@ -5,21 +5,7 @@
 import { applyImport, cardCounts, getSettings, saveSettings, type ImportResult } from './db';
 import { parseTasksFile } from './importTasks';
 import { todayISO, type ScheduleSettings } from './schedule';
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  props: Partial<HTMLElementTagNameMap[K]> = {},
-  ...children: (Node | string)[]
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  Object.assign(node, props);
-  node.append(...children);
-  return node;
-}
-
-function plural(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
+import { el, plural } from './ui';
 
 function renderImportResult(result: ImportResult, target: HTMLElement): void {
   const summary = el(

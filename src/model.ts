@@ -7,6 +7,8 @@ export interface Card extends ScheduleCard {
   area: string;
   notes: string;
   active: boolean;
+  /** Bei „Morgens & abends“: Tag, an dem der Morgen-Teil erledigt wurde. */
+  morningDone?: ISODate;
 }
 
 export interface LogEntry {

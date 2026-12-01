@@ -1,5 +1,7 @@
 import './style.css';
 import { renderSettings } from './settingsView';
+import { leaveToday, renderToday } from './todayView';
+import { el } from './ui';
 
 async function requestPersistentStorage(): Promise<void> {
   if (navigator.storage?.persist) {
@@ -11,7 +13,44 @@ async function requestPersistentStorage(): Promise<void> {
   }
 }
 
-const app = document.querySelector<HTMLDivElement>('#app')!;
+interface Route {
+  hash: string;
+  label: string;
+  icon: string;
+  render: (root: HTMLElement) => Promise<void>;
+}
 
-// Bis zur Heute-Ansicht (Meilenstein 4) ist Einstellungen/Import der Startbildschirm.
-void requestPersistentStorage().then(() => renderSettings(app));
+const ROUTES: Route[] = [
+  { hash: '#/heute', label: 'Heute', icon: '▤', render: renderToday },
+  { hash: '#/einstellungen', label: 'Einstellungen', icon: '⚙', render: renderSettings },
+];
+
+const app = document.querySelector<HTMLDivElement>('#app')!;
+const main = el('main', { id: 'view' });
+const navLinks = ROUTES.map((r) =>
+  el('a', { href: r.hash, className: 'nav-link' }, el('span', { className: 'nav-icon', ariaHidden: 'true' }, r.icon), r.label),
+);
+app.replaceChildren(main, el('nav', { className: 'tabbar', ariaLabel: 'Bereiche' }, ...navLinks));
+
+function currentRoute(): Route {
+  return ROUTES.find((r) => r.hash === location.hash) ?? ROUTES[0];
+}
+
+async function show(): Promise<void> {
+  const route = currentRoute();
+  if (route.hash !== '#/heute') leaveToday();
+  navLinks.forEach((link, i) => {
+    if (ROUTES[i] === route) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  await route.render(main);
+}
+
+window.addEventListener('hashchange', () => void show());
+
+// Nach Mitternacht oder nach längerer Pause wieder mit dem aktuellen Tag anzeigen.
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && currentRoute().hash === '#/heute') void show();
+});
+
+void requestPersistentStorage().then(show);

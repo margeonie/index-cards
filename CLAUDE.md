@@ -52,12 +52,15 @@ Spalten: `Aufgabe, Häufigkeit, Wann, Minuten, Bereich, Verwenden?, Notizen`
 ## Datenmodell
 ```ts
 Card { id, title, frequency, when, minutes, area, notes, active,
-       nextDue: ISODate, anchor: ISODate, postponedCount: number, lastDone?: ISODate }
+       nextDue: ISODate, anchor: ISODate, postponedCount: number, lastDone?: ISODate,
+       morningDone?: ISODate }
 LogEntry { id, cardId, date: ISODate, action: 'done' | 'postponed' | 'skipped' }
 ```
 - `nextDue`: an welchem Tag die Karte angezeigt wird. Verschieben und Drag & Drop ändern nur dieses Feld.
 - `anchor`: das reguläre Fach laut Rhythmus. Bleibt beim Verschieben bzw. Drag & Drop unverändert;
   beim Erledigen werden `nextDue` und `anchor` auf das neue Fach gesetzt.
+- `morningDone`: bei „Morgens & abends“ der Tag, an dem der Morgen-Teil erledigt wurde. Die Karte steht
+  zuerst bei Morgens, danach bei Abends; erst das zweite Erledigen plant sie weiter.
 
 ## Planungslogik (als reine Funktionen in `src/schedule.ts`, vollständig getestet)
 `initialDue(card, today)` und `nextDueAfterDone(card, doneDate)`:
