@@ -47,12 +47,20 @@ Spalten: `Aufgabe, Häufigkeit, Wann, Minuten, Bereich, Verwenden?, Notizen`
 ## Datenmodell
 ```ts
 Card { id, title, frequency, when, minutes, area, notes, active,
-       nextDue: ISODate, postponedCount: number, lastDone?: ISODate }
+       nextDue: ISODate, anchor: ISODate, postponedCount: number, lastDone?: ISODate }
 LogEntry { id, cardId, date: ISODate, action: 'done' | 'postponed' | 'skipped' }
 ```
+- `nextDue`: an welchem Tag die Karte angezeigt wird. Verschieben und Drag & Drop ändern nur dieses Feld.
+- `anchor`: das reguläre Fach laut Rhythmus. Bleibt beim Verschieben bzw. Drag & Drop unverändert;
+  beim Erledigen werden `nextDue` und `anchor` auf das neue Fach gesetzt.
 
 ## Planungslogik (als reine Funktionen in `src/schedule.ts`, vollständig getestet)
 `initialDue(card, today)` und `nextDueAfterDone(card, doneDate)`:
+- **Allgemeine Regel für feste Termine** (Wöchentlich bis Jährlich): Das nächste Fach ist das erste
+  reguläre Fach, das **nach dem späteren** von `anchor` und doneDate liegt. Eine früh erledigte Karte
+  taucht so nicht im selben Fach wieder auf, eine stark verspätete nicht sofort wieder überfällig.
+  Wo unten „nach doneDate“ steht, ist diese Regel gemeint.
+- `initialDue`: erstes reguläres Fach ab heute (heute eingeschlossen).
 - **Täglich:** morgen.
 - **Alle 2–3 Tage:** doneDate + 2 Tage (in den Einstellungen auf 3 umstellbar).
 - **Wöchentlich (Wochentag X):** nächster Tag X **nach** doneDate.
